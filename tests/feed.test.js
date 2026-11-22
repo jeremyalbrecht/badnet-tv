@@ -70,9 +70,32 @@ test("a repeated fin ends the match once and names the winner", () => {
   const fin = { event: 7, match: 10, pair_win: "2", score: "11-15 7-15" };
   h.tracker.handle("fin", fin);
   h.tracker.handle("fin", fin);
-  assert.deepStrictEqual(h.of("end"), [["end", 2, { winner: 1, final: "11-15 7-15" }]]);
+  assert.deepStrictEqual(h.of("end"), [["end", 2, { winner: 1, final: "11-15 7-15", reason: null }]]);
   h.timers.forEach((run) => run());
   assert.deepStrictEqual(h.of("court").at(-1), ["court", 2, null]);
+});
+
+test("an abandon ends with its reason and the score so far", () => {
+  const h = harness();
+  h.tracker.handle("matchlive", match());
+  h.tracker.handle("fin", { event: 7, match: 10, code: -1, court: 2, pair_win: "1", score: "15-12 8-3 ab" });
+  assert.deepStrictEqual(h.of("end"), [["end", 2, { winner: 0, final: "15-12 8-3", reason: "ab" }]]);
+});
+
+test("an abandon before any point has no score", () => {
+  const h = harness();
+  h.tracker.handle("matchlive", match());
+  h.tracker.handle("fin", { event: 7, match: 10, pair_win: "2", score: "ab" });
+  assert.deepStrictEqual(h.of("end")[0][2], { winner: 1, final: null, reason: "ab" });
+});
+
+test("a fin arriving late after delmatch still shows the result", () => {
+  const h = harness();
+  h.tracker.handle("matchlive", match());
+  h.tracker.handle("delmatch", { event: 7, match: 10 });
+  h.tracker.handle("fin", { event: 7, match: 10, pair_win: "1", score: "15-9 15-7" });
+  h.timers.shift()();
+  assert.strictEqual(h.of("end").length, 1);
 });
 
 test("delmatch without fin frees the court without a result", () => {

@@ -47,10 +47,13 @@ server plays a simulated tournament at `/?apercu`, plus these shortcuts:
 
 - It accepts connections from any origin, over WebSocket with `EIO=3`.
 - `fin` gives the winner and final score, including for results entered at the GEO.
+  An abandon ends the score with `ab` (`15-12 8-3 ab`). Walkovers never reach a court.
+- `delmatch` comes just before `fin`, usually within 3 s but sometimes up to 30 s.
 - It sends changes, not a full state. A screen opened mid-tournament catches up on
   courts, but rebuilds the upcoming list only as rows arrive.
-- It does not expose the assembly point list. `Prochains matchs` is built from
-  organiser rows and `event_nextmatchnum`, and it can be sparse.
+- Few organisers use its assembly point call (`match-prepa` rows, `annonce.isprepa`),
+  so `Prochains matchs` is built from organiser rows and `event_nextmatchnum`, and it
+  can be sparse.
 - Courts with a name instead of a number, or above the configured count, are ignored.
 
 ## Data source API

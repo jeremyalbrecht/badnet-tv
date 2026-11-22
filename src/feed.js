@@ -1,7 +1,8 @@
 // Turns the ScorBad feed into calls on the screen API. There is no server: the
 // TV connects straight to the Socket.IO feed. The feed sends changes, not a full
 // state, so `createTracker` keeps the picture and `connectFeed` only moves bytes.
-const HOLD_MS = 7000, CLUB_HOLD_MS = 12000, NO_RESULT_MS = 4000, SETTLED_MS = 10000;
+// fin follows delmatch within 3 s 99% of the time, but a week of feed showed it up to 31 s late.
+const HOLD_MS = 7000, CLUB_HOLD_MS = 12000, NO_RESULT_MS = 15000, SETTLED_MS = 10000;
 const PING_MS = 10000, RETRY_MIN_MS = 2000, RETRY_MAX_MS = 30000;
 const URL = "wss://socket.scorbad.fr/socket.io/?EIO=3&transport=websocket";
 
@@ -131,8 +132,12 @@ export function createTracker(screen, { eventId, courts, send = () => {}, setTim
     results.add(f.match);
     const winner = String(f.pair_win) === known.pair1 ? 0 : String(f.pair_win) === known.pair2 ? 1 : null;
     const pair = winner === 0 ? known.match.a : winner === 1 ? known.match.b : [];
-    screen.endMatch(known.court, { winner, final: f.score ?? null });
-    clearLater(f.match, pair.some(screen.isOurs) ? CLUB_HOLD_MS : HOLD_MS);
+    // An abandon is the score so far followed by "ab": "15-12 8-3 ab".
+    const score = String(f.score ?? "").trim();
+    const abandon = /\bab$/i.test(score);
+    const final = score.replace(/\s*\bab$/i, "") || null;
+    screen.endMatch(known.court, { winner, final, reason: abandon ? "ab" : null });
+    clearLater(f.match, !abandon && pair.some(screen.isOurs) ? CLUB_HOLD_MS : HOLD_MS);
   }
 
   // delmatch comes just before fin. Without fin, the match was simply withdrawn.
