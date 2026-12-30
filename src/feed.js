@@ -44,6 +44,30 @@ export function parseRow(html) {
   };
 }
 
+// The organiser's Déroulement page, selected and copied as text. Each match reads:
+// order, number, draw, phase, round, players, "0 vlts".
+export function parsePaste(pasted) {
+  const lines = String(pasted ?? "").split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+  const undecided = (line) => /^(Vainqueur|Perdant) /.test(line);
+  return [...lines.matchAll(/^(\d+)\n(\D.*)\n.+\n(.+)\n((?:.+\n){2,4}?)\d+ vlts$/gm)].map((m) => {
+    const names = m[4].trim().split("\n");
+    // "Vainqueur match 2" stands for a whole pair, so sides can differ in length.
+    const middle = undecided(names[0]) ? 1 : undecided(names.at(-1)) ? names.length - 1 : names.length / 2;
+    const players = names.map((line) => {
+      const [n, ...info] = line.split(" - ");
+      return { n, i: info.join(" - ") };
+    });
+    return { num: Number(m[1]), status: "", court: 0, draw: m[2], round: m[3], a: players.slice(0, middle), b: players.slice(middle) };
+  });
+}
+
+// Pasted matches replace the saved upcoming list, in the state createTracker restores.
+export function withPasted(saved, rows) {
+  const details = new Map(saved.details ?? []);
+  for (const p of rows.flatMap((row) => [...row.a, ...row.b])) if (p.i) details.set(p.n, p.i);
+  return { ...saved, details: [...details], upcoming: rows.map((row) => [row.num, row]) };
+}
+
 export function createTracker(screen, { eventId, courts, send = () => {}, setTimer = setTimeout, now = Date.now, saved = {}, save = () => {} }) {
   const id = Number(eventId);
   const onCourt = new Map();    // match number -> { court, match, pair1, pair2, left }

@@ -32,7 +32,7 @@ The club's stag is authored vector art (`assets/cerf.svg`), a front-on head with
 Full family and first names everywhere. A long name shrinks by at most 12%, then slides to its end and back, with pauses. Under reduced motion it shrinks further and ends with an ellipsis.
 
 ## Start screen
-Entered once on the TV: tournament number or Badnet link, number of courts, theme. Settings stay in the address and on the device. Moving the mouse or pressing Échap reopens them.
+Entered once on the TV: tournament number or Badnet link, number of courts, theme, and optionally the upcoming matches pasted from Badnet. Settings stay in the address and on the device. Moving the mouse or pressing Échap reopens them.
 
 ## Motion
 A received winner floods their half of the court. A club win also runs the full-screen victory: shuttle flight, gold flood, feather burst, about 7 seconds. No winner received means no celebration.

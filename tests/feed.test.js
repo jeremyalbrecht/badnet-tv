@@ -1,8 +1,8 @@
 import assert from "node:assert";
 import { test } from "vitest";
-import { createTracker, parsePairHtml, parseRow, parseSets } from "../src/feed.js";
+import { createTracker, parsePairHtml, parsePaste, parseRow, parseSets, withPasted } from "../src/feed.js";
 
-function harness() {
+function harness(saved) {
   const calls = [];
   const record = (name) => (...args) => calls.push([name, ...args]);
   const timers = [];
@@ -13,7 +13,7 @@ function harness() {
     endMatch: record("end"), setQueue: record("queue"),
   };
   const sent = [];
-  const tracker = createTracker(screen, { eventId: "7", send: (e) => sent.push(e), setTimer: (fn) => timers.push(fn) });
+  const tracker = createTracker(screen, { saved, eventId: "7", send: (e) => sent.push(e), setTimer: (fn) => timers.push(fn) });
   return { calls, tracker, sent, timers, of: (name) => calls.filter((c) => c[0] === name) };
 }
 
@@ -119,4 +119,95 @@ test("schedule drift comes from event_updatelive", () => {
   const h = harness();
   h.tracker.handle("event_updatelive", { event: 7, data: { late: "Avance de 6 min" } });
   assert.strictEqual(h.of("header").at(-1)[1].drift, "Avance de 6 min");
+});
+
+const PASTE = `Déroulement
+5
+NO MATCH
+00:00
+18:30 (25 min)
+
+1
+1
+MX S4
+Poule unique
+A Tr 1
+MARTIN Léa - U19-Jun - D8 - CSJBAD57
+
+PETIT Hugo - +35-V1 - D7 - SBC57
+
+DUPONT Paul - Sen - D8 - BVB57
+
+DURAND Inès - Sen - D7 - BVB57
+
+0 vlts
+
+0 mn
+
+
+2
+2
+DH S1
+Poule unique
+A Tr 1
+MOREAU Luc - Sen - R6 - BVB57
+
+LE GALL Marc - Sen - R5 - SBC57
+
+0 vlts
+
+0 mn
+
+19:20
+
+1
+11
+MX S4
+Poule unique
+A Tr 2
+Vainqueur match 2
+
+
+Perdant match 1
+
+
+0 vlts
+
+0 mn
+
+2
+12
+MX S4
+Poule unique
+A Tr 2
+MARTIN Léa - U19-Jun - D8 - CSJBAD57
+
+PETIT Hugo - +35-V1 - D7 - SBC57
+
+Perdant match 1
+
+
+0 vlts
+
+0 mn
+
+Notifications`;
+
+test("reads matches from a pasted Déroulement page", () => {
+  const rows = parsePaste(PASTE.replaceAll("\n", "\r\n"));
+  assert.deepStrictEqual(rows.map((r) => [r.num, r.draw, r.round, r.a.length, r.b.length]), [
+    [1, "MX S4", "A Tr 1", 2, 2], [2, "DH S1", "A Tr 1", 1, 1], [11, "MX S4", "A Tr 2", 1, 1], [12, "MX S4", "A Tr 2", 2, 1],
+  ]);
+  assert.deepStrictEqual(rows[0].a[1], { n: "PETIT Hugo", i: "+35-V1 - D7 - SBC57" });
+  assert.deepStrictEqual(rows[2].b, [{ n: "Perdant match 1", i: "" }]);
+  assert.deepStrictEqual(parsePaste("rien à voir"), []);
+});
+
+test("pasted matches fill the queue, then the feed takes over", () => {
+  const h = harness(withPasted({ upcoming: [[99, {}]] }, parsePaste(PASTE)));
+  h.tracker.start();
+  assert.deepStrictEqual(h.of("queue").at(-1)[1].map((m) => m.num), [1, 2, 11, 12]);
+  h.tracker.handle("matchlive", match({ number: 1 }));
+  assert.deepStrictEqual(h.of("queue").at(-1)[1].map((m) => m.num), [2, 11, 12]);
+  assert.strictEqual(h.of("court")[0][2].a[0].i, "U19-Jun - D8 - CSJBAD57");
 });

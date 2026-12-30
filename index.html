@@ -38,6 +38,10 @@
       <label><input type="radio" name="theme" value="noel"> Noël</label>
     </div>
   </fieldset>
+  <label class="field">Prochains matchs, copiés depuis la page Déroulement de Badnet (facultatif)
+    <textarea name="matches" rows="2" autocomplete="off" spellcheck="false" placeholder="Tout sélectionner, copier, puis coller ici"></textarea>
+  </label>
+  <p class="startError" id="pasteError" role="alert" hidden>Aucun match reconnu. Copiez toute la page Déroulement, ou videz ce champ.</p>
   <button type="submit">Démarrer</button>
 </form>
 <button class="menu" id="menu" type="button" hidden>Réglages</button>

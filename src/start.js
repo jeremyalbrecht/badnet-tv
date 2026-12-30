@@ -1,4 +1,4 @@
-import { connectFeed, createTracker } from "./feed.js";
+import { connectFeed, createTracker, parsePaste, withPasted } from "./feed.js";
 
 // Start screen and settings. Settings live in the address, and in this TV's
 // storage so a reload or power cut comes straight back to the live screen.
@@ -16,6 +16,15 @@ function readStored() {
 }
 function store(value) {
   try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* blocked storage: the address still holds the settings */ }
+}
+
+// What the tracker knows about a tournament, kept across reloads of this tab.
+const trackerKey = (eventId) => `${KEY}-${eventId}`;
+function readTracker(eventId) {
+  try { return JSON.parse(sessionStorage.getItem(trackerKey(eventId))) ?? {}; } catch { return {}; }
+}
+function storeTracker(eventId, state) {
+  try { sessionStorage.setItem(trackerKey(eventId), JSON.stringify(state)); } catch { /* keeps running */ }
 }
 
 export function readSettings() {
@@ -42,6 +51,7 @@ function showForm(settings) {
 function bindForm(settings) {
   const form = document.getElementById("start");
   const error = document.getElementById("startError");
+  const pasteError = document.getElementById("pasteError");
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const eventId = eventFrom(form.elements.tournament.value);
@@ -50,11 +60,20 @@ function bindForm(settings) {
       form.elements.tournament.focus();
       return;
     }
+    const pasted = form.elements.matches.value.trim();
+    const rows = parsePaste(pasted);
+    if (pasted && !rows.length) {
+      pasteError.hidden = false;
+      form.elements.matches.focus();
+      return;
+    }
+    if (rows.length) storeTracker(eventId, withPasted(readTracker(eventId), rows));
     const next = { eventId, courts: Number(form.elements.courts.value), theme: form.elements.theme.value };
     store(next);
     location.assign(`${location.pathname}?event=${eventId}&terrains=${next.courts}&theme=${next.theme}`);
   });
   form.elements.tournament.addEventListener("input", () => { error.hidden = true; });
+  form.elements.matches.addEventListener("input", () => { pasteError.hidden = true; });
   const menu = document.getElementById("menu");
   let hide;
   addEventListener("pointermove", () => {
@@ -71,15 +90,12 @@ export function begin(settings, screen) {
   bindForm(settings);
   if (!settings.eventId) { showForm(settings); return; }
   store(settings);
-  const savedKey = `${KEY}-${settings.eventId}`;
-  let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(savedKey)) ?? {}; } catch { /* starts empty */ }
   let send = () => {};
   const tracker = createTracker(screen, {
     eventId: settings.eventId,
     send: (event) => send(event),
-    saved,
-    save: (state) => { try { sessionStorage.setItem(savedKey, JSON.stringify(state)); } catch { /* keeps running */ } },
+    saved: readTracker(settings.eventId),
+    save: (state) => storeTracker(settings.eventId, state),
   });
   tracker.start();
   send = connectFeed(tracker, screen);

@@ -24,6 +24,11 @@ change them. A bookmark also works:
 
     ?event=51180&terrains=5&theme=auto
 
+The feed only sends changes, so the upcoming list starts empty. To fill it from the
+start, open the organiser's Déroulement page on Badnet, select all, copy, and paste it
+into the start screen before pressing Démarrer. Badnet shows about seven time slots at
+once: later ones can be pasted below the first. A new paste replaces the list.
+
 Themes are `auto` (Christmas from 1 December to 6 January), `classique` and `noel`.
 
 ## Develop
