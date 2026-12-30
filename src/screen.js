@@ -412,6 +412,9 @@ export function createScreen(options = {}) {
   document.addEventListener("visibilitychange", keepAwake);
   keepAwake();
   document.fonts?.ready.then(() => { fitAll(document.body); });
+  // Fitted sizes are in px, so a window resized after rendering (fullscreen, TV
+  // resolution change) would keep them at the old scale.
+  addEventListener("resize", () => fitAll(document.body));
 
   return {
     courts: CONFIG.courts,
