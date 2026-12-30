@@ -71,6 +71,7 @@ export function withPasted(saved, rows) {
 export function createTracker(screen, { eventId, courts, send = () => {}, setTimer = setTimeout, now = Date.now, saved = {}, save = () => {} }) {
   const id = Number(eventId);
   const onCourt = new Map();    // match number -> { court, match, pair1, pair2, left }
+  const left = new Map();       // match number -> same, for a match that left its court before its fin
   const results = new Set();
   const details = new Map(saved.details ?? []);   // player name -> "Sen - N2 - OFPBAD54"
   let upcoming = new Map(saved.upcoming ?? []);
@@ -115,7 +116,7 @@ export function createTracker(screen, { eventId, courts, send = () => {}, setTim
     const known = onCourt.get(m.number);
     const score = m.score ? parseSets(m.score.score) : null;
     if (known?.court === court) return;
-    for (const [num, other] of onCourt) if (other.court === court) onCourt.delete(num);
+    for (const [num, other] of onCourt) if (other.court === court) leave(num);
     const flipped = score && String(m.score.pair_left) !== String(m.pair1?.id);
     const justStarted = now() - connectedAt > SETTLED_MS;
     const match = {
@@ -141,27 +142,46 @@ export function createTracker(screen, { eventId, courts, send = () => {}, setTim
     if (sets.length) screen.setScore(known.court, sets, changed ?? null);
   }
 
+  // A match without its result is kept aside: its fin can come minutes later.
+  function leave(num) {
+    const known = onCourt.get(num);
+    onCourt.delete(num);
+    if (!results.has(num)) left.set(num, known);
+  }
+
   function clearLater(num, hold) {
     setTimer(() => {
       const known = onCourt.get(num);
       if (!known) return;
-      onCourt.delete(num);
+      leave(num);
       screen.setCourt(known.court, null);
     }, hold);
   }
 
+  // A late result goes back on its court if the court is still free; otherwise
+  // the court keeps its new match and the screen only celebrates.
   function onFin(f) {
-    const known = onCourt.get(f.match);
-    if (!known || results.has(f.match)) return;
+    if (results.has(f.match)) return;
+    let known = onCourt.get(f.match);
+    const late = !known && left.get(f.match);
+    if (!known && !late) return;
     results.add(f.match);
+    left.delete(f.match);
+    const busy = late && [...onCourt.values()].some((other) => other.court === late.court);
+    if (late && !busy) {
+      known = late;
+      onCourt.set(f.match, known);
+      screen.setCourt(known.court, known.match);
+    }
+    known ??= late;
     const winner = String(f.pair_win) === known.pair1 ? 0 : String(f.pair_win) === known.pair2 ? 1 : null;
     const pair = winner === 0 ? known.match.a : winner === 1 ? known.match.b : [];
     // An abandon is the score so far followed by "ab": "15-12 8-3 ab".
     const score = String(f.score ?? "").trim();
     const abandon = /\bab$/i.test(score);
     const final = score.replace(/\s*\bab$/i, "") || null;
-    screen.endMatch(known.court, { winner, final, reason: abandon ? "ab" : null });
-    clearLater(f.match, !abandon && pair.some(screen.isOurs) ? CLUB_HOLD_MS : HOLD_MS);
+    screen.endMatch(known.court, { winner, final, reason: abandon ? "ab" : null }, known.match);
+    if (!busy) clearLater(f.match, !abandon && pair.some(screen.isOurs) ? CLUB_HOLD_MS : HOLD_MS);
   }
 
   // delmatch comes just before fin. Without fin, the match was simply withdrawn.

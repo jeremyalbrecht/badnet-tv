@@ -54,6 +54,8 @@ server plays a simulated tournament at `/?apercu`, plus these shortcuts:
 - `fin` gives the winner and final score, including for results entered at the GEO.
   An abandon ends the score with `ab` (`15-12 8-3 ab`). Walkovers never reach a court.
 - `delmatch` comes just before `fin`, usually within 3 s but sometimes up to 30 s.
+  The next match can take the court first: a late `fin` still celebrates, and goes
+  back on its court only if the court is free.
 - It sends changes, not a full state. A screen opened mid-tournament catches up on
   courts, but rebuilds the upcoming list only as rows arrive.
 - Few organisers use its assembly point call (`match-prepa` rows, `annonce.isprepa`),
@@ -72,5 +74,5 @@ The object returned by `createScreen`:
 | `setPhase("before" \| "live" \| "after")` | Wording of the empty band |
 | `setCourt(no, match \| null)` | `match`: `{ num, draw, round, dur, a, b, sets }`; `a` and `b` are lists of `{ n, i }` |
 | `setScore(no, sets, side)` | Live score; `side` 0 or 1 flips the cell, null redraws |
-| `endMatch(no, { winner, final, reason })` | Once per match. `reason` is `"wo"` or `"ab"` and never celebrates |
+| `endMatch(no, { winner, final, reason }, match)` | Once per match. `reason` is `"wo"` or `"ab"` and never celebrates. With `match`, a court showing another match is left alone |
 | `setQueue(list, animate)` | Upcoming matches |

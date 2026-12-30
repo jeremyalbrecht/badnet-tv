@@ -175,18 +175,19 @@ export function createScreen(options = {}) {
   }
 
   // Each match ends once, whatever the feed repeats. A forfeit or retirement is
-  // recorded on the court but never celebrated.
+  // recorded on the court but never celebrated. A result for a match the court no
+  // longer shows leaves the court alone.
   const ended = new Set();
-  function endMatch(no, { winner = null, final = null, reason = null } = {}) {
+  function endMatch(no, { winner = null, final = null, reason = null } = {}, match = null) {
     const c = courtOf(no);
-    const m = c?.match;
+    const shown = c?.match && (!match || c.match.num === match.num);
+    const m = shown ? c.match : match && { ...match };
     if (!m || ended.has(m.num)) return;
     ended.add(m.num);
     Object.assign(m, { winner, final, reason });
-    c.state = "done";
-    renderCourt(c);
+    if (shown) { c.state = "done"; renderCourt(c); }
     const pair = winner == null ? null : winner === 0 ? m.a : m.b;
-    if (pair?.some(isOurs) && !reason) celebrate({ court: c.no, m, pair });
+    if (pair?.some(isOurs) && !reason) celebrate({ court: no, m, pair });
   }
 
   let pending = [];
